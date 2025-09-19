@@ -1,0 +1,25 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: jobsqueue
+          POSTGRES_USER: jobs
+          POSTGRES_PASSWORD: password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U jobs -d jobsqueue"
+          --health-interval=5s --health-timeout=3s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.22.x' }
+      - name: Install SQL migration
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          psql "host=localhost port=5432 user=jobs password=password dbname=jobsqueue" -f scripts/migrate.sql
+      - run: go test ./... -race -count=1
